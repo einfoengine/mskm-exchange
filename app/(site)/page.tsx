@@ -155,7 +155,7 @@ export default async function HomePage() {
   return (
     <>
       {/* ---------------- Hero: exactly one screen (header + hero + ticker = 100vh) ---------------- */}
-      <section className="hero">
+      <section className="hero" data-scroll-vars="sy pointer">
         <div className="hero-panel" aria-hidden="true">
           <div className="hero-pattern" />
           <Skyline className="hero-skyline" />
@@ -289,6 +289,7 @@ export default async function HomePage() {
 
       {/* ---------------- Rate alert band ---------------- */}
       <section className="band" id="alert">
+        <span className="band-stripes" aria-hidden="true" {...parallax(0.15)} />
         <PxLayer>
           <Coin speed={0.45} size={92} left="45%" top="10%" hideSm />
           <Coin label="$" speed={0.75} size={54} left="38%" bottom="14%" silver hideSm />
@@ -361,7 +362,7 @@ export default async function HomePage() {
       {pin ? (
       <section className="section section-tint" id="visit">
         <PxLayer>
-          <DriftWord text="KUALA LUMPUR" speed={0.4} top="3%" left="18%" />
+          <DriftWord text="CYBERJAYA" speed={0.4} top="3%" left="18%" />
         </PxLayer>
         <div className="container">
           <div className="section-head">
@@ -386,7 +387,7 @@ export default async function HomePage() {
       ) : (
       <section className="section section-tint" id="visit">
         <PxLayer>
-          <DriftWord text="KUALA LUMPUR" speed={0.4} top="3%" left="18%" />
+          <DriftWord text="CYBERJAYA" speed={0.4} top="3%" left="18%" />
         </PxLayer>
         <div className="container visit-grid">
           <div className="visit-card" {...reveal("left")}>
@@ -430,7 +431,7 @@ export default async function HomePage() {
             ) : (
               <div className="map-placeholder">
                 <Skyline className="map-skyline" />
-                <span>Kuala Lumpur · Malaysia</span>
+                <span>Cyberjaya · Selangor</span>
               </div>
             )}
           </div>

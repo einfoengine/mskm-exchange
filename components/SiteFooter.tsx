@@ -41,7 +41,7 @@ export default function SiteFooter({
   return (
     <footer className="site-footer">
       {/* Kuala Lumpur at night rising out of the page into the footer */}
-      <div className="footer-sky" aria-hidden="true">
+      <div className="footer-sky" aria-hidden="true" {...reveal("fade")}>
         <Skyline className="footer-skyline" solid />
       </div>
 
@@ -172,8 +172,16 @@ export default function SiteFooter({
 
         <div className="footer-bottom-wrap">
           <div className="container footer-bottom">
-            <span>
-              © {year} {s.businessName}. All rights reserved.
+            <span className="footer-legal">
+              <span>
+                © {year} {s.businessName}. All rights reserved.
+              </span>
+              <span className="footer-credit">
+                Marketing &amp; development partner –{" "}
+                <a href="https://vibely.digital" target="_blank" rel="noopener">
+                  vibely.digital
+                </a>
+              </span>
             </span>
             <span className="footer-note">Rates are indicative and may change without notice. Made in Malaysia 🇲🇾</span>
             <BackToTop />

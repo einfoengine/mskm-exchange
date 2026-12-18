@@ -63,9 +63,10 @@ export const DEFAULT_SETTINGS: Settings = {
   phone: "",
   whatsapp: "",
   email: "",
-  address: "",
+  address: "Cyberjaya, 63000 Sepang, Selangor",
   openingHours: "Mon–Sun, 10:00 am – 10:00 pm",
-  mapPin: "",
+  // Cyberjaya town centre (OpenStreetMap). Replace with the shop's exact spot in Admin → Business settings.
+  mapPin: "2.933891, 101.645559",
   licenseNo: "",
   notice: "",
   aboutText:

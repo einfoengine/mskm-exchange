@@ -51,38 +51,42 @@ export default function SiteHeader({
   const megaTimer = useRef<number | undefined>(undefined);
 
   // Scroll: full bar at the top → floating pill once scrolled. The header never hides: it stays on screen.
-  // On the homepage also track which section is under the reading line (scroll-spy).
+  // Only scrollY is read here (no layout reads): getBoundingClientRect in a scroll handler forced an extra
+  // style + layout pass every frame.
   useEffect(() => {
     let frame = 0;
     const update = () => {
       frame = 0;
-      const y = window.scrollY;
-      setFloating(y > 90);
-      if (pathname === "/") {
-        const line = window.innerHeight * 0.4;
-        let current: string | null = null;
-        if (y > 80) {
-          for (const l of LINKS) {
-            const el = l.section ? document.getElementById(l.section) : null;
-            if (!el) continue;
-            const r = el.getBoundingClientRect();
-            if (r.top <= line && r.bottom > line) current = l.section!;
-          }
-        }
-        setSection(current);
-      }
+      setFloating(window.scrollY > 90);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
     update();
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
     };
+  }, []);
+
+  // Homepage scroll-spy: which section crosses a reading line 40% down the screen. IntersectionObserver
+  // does this off the main thread instead of measuring sections on every scroll frame.
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const ids = LINKS.map((l) => l.section).filter((x): x is string => Boolean(x));
+    const els = ids.map((id) => document.getElementById(id)).filter((x): x is HTMLElement => Boolean(x));
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) setSection(e.target.id);
+          else setSection((cur) => (cur === e.target.id ? null : cur));
+        }
+      },
+      { rootMargin: "-40% 0px -60% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
   }, [pathname]);
 
   // "Open now" is time-dependent, so it is worked out in the browser only (no hydration mismatch).
@@ -113,7 +117,9 @@ export default function SiteHeader({
     };
   }, [open]);
 
-  const activeIndex = LINKS.findIndex((l) => (l.page ? pathname.startsWith(l.page) : pathname === "/" && l.section === section));
+  // On the homepage a section only counts once the page has been scrolled (not while the hero is on top).
+  const spied = floating ? section : null;
+  const activeIndex = LINKS.findIndex((l) => (l.page ? pathname.startsWith(l.page) : pathname === "/" && l.section === spied));
   const target = hover ?? (activeIndex >= 0 ? activeIndex : null);
 
   // Sliding highlight: measure the target link and move the indicator there.
@@ -187,6 +193,7 @@ export default function SiteHeader({
   return (
     <>
       <header
+        data-scroll-vars="progress always"
         className={`site-header ${floating ? "floating" : ""} ${open ? "menu-is-open" : ""}`}
       >
         <div className="container header-inner">

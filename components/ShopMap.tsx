@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { preconnect } from "react-dom";
 import type { Map as MLMap, Marker as MLMarker } from "maplibre-gl";
 import { LogoMark } from "./Logo";
 import OpenBadge from "./OpenBadge";
@@ -45,6 +46,8 @@ export default function ShopMap({
   const [distance, setDistance] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
   const links = directionLinks(pin);
+  // Open the connection to the tile server early so the map is ready sooner.
+  preconnect("https://tiles.openfreemap.org", { crossOrigin: "anonymous" });
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -52,6 +55,25 @@ export default function ShopMap({
     if (!wrap || !el) return;
     let cancelled = false;
     let flown = false;
+    let flyTimer: number | undefined;
+    // "Scrolling has paused" = not a single scroll event during a whole quiet window. Counting events
+    // (rather than comparing timestamps) also holds on slow phones where one frame can take 300ms+.
+    let scrollCount = 0;
+    const onScroll = () => {
+      scrollCount++;
+    };
+    const QUIET_MS = 400;
+    const whenScrollPauses = (fn: () => void, setTimer: (id: number) => void) => {
+      const seen = scrollCount;
+      setTimer(
+        window.setTimeout(() => {
+          if (cancelled) return;
+          if (scrollCount === seen) fn();
+          else whenScrollPauses(fn, setTimer);
+        }, QUIET_MS),
+      );
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     let seenIo: IntersectionObserver | null = null;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -70,6 +92,7 @@ export default function ShopMap({
           pitch: reduce ? CLOSE_VIEW.pitch : 0,
           bearing: reduce ? CLOSE_VIEW.bearing : 0,
           maxPitch: 70,
+          pixelRatio: Math.min(window.devicePixelRatio || 1, 2), // 3x phones: 2x is sharp enough, far less GPU work
           cooperativeGestures: true,
           attributionControl: { compact: true },
         });
@@ -129,16 +152,31 @@ export default function ShopMap({
           window.setTimeout(() => setHint(false), 1600);
         });
 
-        // Cinematic fly-in the first time the map is well in view
+        // Cinematic fly-in the first time the map is well in view. It renders 3D buildings every frame
+        // for ~4s, so it waits until the visitor pauses scrolling (it used to start mid-scroll and fight
+        // the page for the main thread), and jumps to the end if they scroll away mid-flight.
         if (!reduce) {
+          let inView = false;
+          const tryFly = () => {
+            window.clearTimeout(flyTimer);
+            if (flown || !inView || cancelled) return;
+            whenScrollPauses(fly, (id) => (flyTimer = id));
+          };
+          const fly = () => {
+            if (flown || !inView || cancelled) return;
+            flown = true;
+            const go = () => map.flyTo({ center: [pin.lng, pin.lat], ...CLOSE_VIEW, duration: 4200, curve: 1.3, essential: true });
+            if (map.loaded()) go();
+            else map.once("load", go);
+          };
           seenIo = new IntersectionObserver(
             (entries) => {
-              if (flown || !entries.some((e) => e.isIntersecting)) return;
-              flown = true;
-              const go = () => map.flyTo({ center: [pin.lng, pin.lat], ...CLOSE_VIEW, duration: 4200, curve: 1.3, essential: true });
-              if (map.loaded()) go();
-              else map.once("load", go);
-              seenIo?.disconnect();
+              inView = entries.some((e) => e.isIntersecting);
+              if (inView) tryFly();
+              else if (flown && map.isMoving()) {
+                map.stop();
+                map.jumpTo({ center: [pin.lng, pin.lat], ...CLOSE_VIEW });
+              }
             },
             { threshold: 0.45 },
           );
@@ -150,11 +188,27 @@ export default function ShopMap({
       }
     };
 
+    // Creating the map (WebGL context, shaders, first tiles) is the heaviest thing on the page. Doing it
+    // the moment the section came near meant doing it mid-scroll, which made scrolling stutter. Now it
+    // waits for a pause in scrolling and an idle moment; the skyline placeholder shows until then.
+    let startTimer: number | undefined;
+    let idleId: number | undefined;
+    const startWhenIdle = () => {
+      window.clearTimeout(startTimer);
+      if (cancelled) return;
+      whenScrollPauses(
+        () => {
+          if ("requestIdleCallback" in window) idleId = window.requestIdleCallback(() => start(), { timeout: 800 });
+          else start();
+        },
+        (id) => (startTimer = id),
+      );
+    };
     const nearIo = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           nearIo.disconnect();
-          start();
+          startWhenIdle();
         }
       },
       { rootMargin: "400px 0px" },
@@ -163,6 +217,10 @@ export default function ShopMap({
 
     return () => {
       cancelled = true;
+      window.clearTimeout(flyTimer);
+      window.clearTimeout(startTimer);
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+      window.removeEventListener("scroll", onScroll);
       nearIo.disconnect();
       seenIo?.disconnect();
       mapRef.current?.remove();

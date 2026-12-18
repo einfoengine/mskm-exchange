@@ -35,7 +35,7 @@ export default async function AboutPage() {
 
   return (
     <>
-      <section className="page-hero about-hero">
+      <section className="page-hero about-hero" data-scroll-vars="sy">
         <div className="hero-pattern" aria-hidden="true" />
         <Skyline className="page-hero-skyline" />
         <div className="container">
