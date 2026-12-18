@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MSKM · Money Changer
 
-## Getting Started
+Website and back office for MSKM, a money changer in Malaysia. Built with Next.js (App Router, TypeScript) and Postgres, deployable on Vercel. The design uses the colours of the Jalur Gemilang (blue, red, yellow, white), a songket-style lattice motif and a Kuala Lumpur skyline.
 
-First, run the development server:
+## Features
+
+**Public website**
+- Hero with a live currency converter: searchable currency picker with flags, quick amounts, and the exact buy or sell rate applied.
+- "Reserve this rate on WhatsApp" sends a pre-filled message with the amount and estimate.
+- Scrolling rate ticker and a full rate table with flags, units, buy/sell rates, sparkline trends and % change since the last update.
+- Sections for why choose us, how it works, services (Hajj & Umrah riyal, travel cash, bulk orders), a map with directions, FAQ, and a promo band.
+- **Rate alerts**: customers pick a currency and a target rate and leave a WhatsApp number or email. The admin sees which alerts have been reached and notifies them in one click.
+- **About page** (`/about`): story (editable in admin), values, who we serve, animated stats and an orbit of currencies around the ringgit.
+- **Motion**: two-way scroll reveals (elements animate in and out from the direction you scroll), scroll and mouse parallax, a self-drawing flight path with an RM100-style origami plane, a counting converter result, a scroll progress bar, and a header that hides on scroll down and returns on scroll up. All motion is off for visitors who prefer reduced motion.
+- Contact page with an inquiry form.
+- `/board`: a full-screen rate board for a TV in the shop, with a live Malaysia clock. It refreshes every minute.
+- `/api/rates`: a public JSON feed. Social shares get a branded preview image.
+
+**Admin (`/admin`, password protected)**
+- **Rate sheet**: spreadsheet-style grid with code, name, unit (per 1, 100, 1,000…), buy, sell, active and row order. You can paste straight from Excel or Google Sheets, export CSV, and save. The first four active rows are featured on the homepage.
+- **Business settings**: name, tagline, base currency (MYR), phone, WhatsApp, email, address (drives the map), opening hours, BNM licence number and a banner message.
+- **Rate alerts**: reached alerts are listed first, with a WhatsApp or email "Notify" button.
+- **Inquiries** from the contact form, and a **change history** of every rate change.
+
+## Rate meaning
+
+Rates are quoted in the base currency (MYR) per *unit* of each currency. For example, JPY per 100 and IDR per 1,000.
+
+- **We buy**: what the shop pays when a customer sells that currency.
+- **We sell**: what a customer pays to buy that currency.
+
+The converter uses the buy rate for the currency the customer gives and the sell rate for the currency they receive (see `convertAmount` in `lib/currency.ts`).
+
+## Pasting rates from a spreadsheet
+
+Copy the cells, including a header row, and paste them into **Rate sheet → Paste from sheet**. Recognised headers are `code, name, unit, buy, sell, active`, in any order. Without a header, the order is `code, name, unit, buy, sell, active`. Exactly 4 columns are read as `code, name, buy, sell`.
+
+## Run locally
 
 ```bash
+npm install
+cp .env.example .env.local   # then edit ADMIN_PASSWORD (and DATABASE_URL if you have one)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Open http://localhost:3000 for the site and http://localhost:3000/admin for the admin panel.
+Without `DATABASE_URL`, data is kept in memory and resets when the server restarts.
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Push this folder to a GitHub repository and import it in Vercel.
+2. Add a Postgres database: in the Vercel dashboard, open **Storage** → create **Neon Postgres** (or any Postgres). It sets `DATABASE_URL` for you. Any other Postgres works too; set `DATABASE_URL` yourself.
+3. In **Project Settings → Environment Variables**, add:
+   - `ADMIN_PASSWORD`: the password you will use at `/admin`
+   - `SESSION_SECRET`: a long random string (for example from `openssl rand -hex 32`)
+   - `SITE_URL` (optional): your domain, e.g. `https://mskm.com.my`, used for link previews
+4. Deploy. The default build command (`next build`) needs no changes.
+5. Open `/admin`, then fill in **Business settings** (WhatsApp, address, licence number) and replace the sample rates.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Notes:
+
+- On Vercel, the app needs `DATABASE_URL`. Without it, rate changes are lost whenever the serverless instance restarts.
+- The admin session lasts 12 hours. Sign out from the admin page to end it sooner.
+- Rates shown on the home page are rendered per request, so a saved change shows up right away.
+
+## Project layout
+
+```
+app/
+  (site)/page.tsx          homepage (hero, converter, rates, services, FAQ…)
+  (site)/contact/          contact page + inquiry form
+  (site)/admin/            admin (login gate + panel)
+  board/                   full-screen shop rate board
+  api/                     rates feed, inquiries, admin endpoints
+  opengraph-image.tsx      link preview image
+components/                Converter, CurrencySelect, RateTable, Ticker, PlaneArt, Skyline, AdminPanel…
+lib/
+  currency.ts              validation, sheet parsing, conversion math (shared)
+  db.ts                    Postgres storage (+ in-memory fallback), seed rates
+  auth.ts                  password check + signed session cookie
+public/flags/              flag SVGs from country-flag-icons (MIT, see LICENSE.txt)
+```
+
+## Possible next steps
+
+- Commission or fee per transaction, and a transaction log.
+- Email notifications for new inquiries.
+- Multiple branches with separate rate sheets.
+- Real-time rate feeds from a market data provider, applied with a margin.
