@@ -15,15 +15,16 @@ const LINKS = [
 
 export default function SiteHeader({ name, whatsapp }: { name: string; whatsapp: string }) {
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const [floating, setFloating] = useState(false);
   const [hidden, setHidden] = useState(false);
 
-  // Solid header once scrolled; slides away while scrolling down, comes back when scrolling up.
+  // At the top: full-width bar. Once scrolled: a floating pill 5px from the top that slides
+  // away while scrolling down and drops back in when scrolling up.
   useEffect(() => {
     let last = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY;
-      setScrolled(y > 8);
+      setFloating(y > 90);
       if (Math.abs(y - last) > 6) {
         setHidden(y > last && y > 240);
         last = y;
@@ -35,7 +36,7 @@ export default function SiteHeader({ name, whatsapp }: { name: string; whatsapp:
   }, []);
 
   return (
-    <header className={`site-header ${scrolled ? "scrolled" : ""} ${hidden && !open ? "hidden" : ""}`}>
+    <header className={`site-header ${floating ? "floating" : ""} ${hidden && !open ? "hidden" : ""}`}>
       <div className="container header-inner">
         <Link href="/" className="logo-link" onClick={() => setOpen(false)} aria-label={`${name} home`}>
           <Logo name={name} />
