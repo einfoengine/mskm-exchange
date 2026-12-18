@@ -11,14 +11,18 @@ Website and back office for MSKM, a money changer in Malaysia. Built with Next.j
 - Sections for why choose us, how it works, services (Hajj & Umrah riyal, travel cash, bulk orders), a map with directions, FAQ, and a promo band.
 - **Rate alerts**: customers pick a currency and a target rate and leave a WhatsApp number or email. The admin sees which alerts have been reached and notifies them in one click.
 - **About page** (`/about`): story (editable in admin), values, who we serve, animated stats and an orbit of currencies around the ringgit.
-- **Motion**: two-way scroll reveals (elements animate in and out from the direction you scroll), scroll and mouse parallax, a self-drawing flight path with an RM100-style origami plane, a counting converter result, a scroll progress bar, and a header that hides on scroll down and returns on scroll up. All motion is off for visitors who prefer reduced motion.
+- **Motion**: two-way scroll reveals (elements animate in and out from the direction you scroll), scroll and mouse parallax, a self-drawing flight path with an RM100-style origami plane, a counting converter result, a scroll progress bar, and a header that always stays at the top and turns into a floating pill once you scroll. All motion is off for visitors who prefer reduced motion.
 - Contact page with an inquiry form.
 - `/board`: a full-screen rate board for a TV in the shop, with a live Malaysia clock. It refreshes every minute.
 - `/api/rates`: a public JSON feed. Social shares get a branded preview image.
 
 **Admin (`/admin`, password protected)**
 - **Rate sheet**: spreadsheet-style grid with code, name, unit (per 1, 100, 1,000…), buy, sell, active and row order. You can paste straight from Excel or Google Sheets, export CSV, and save. The first four active rows are featured on the homepage.
-- **Business settings**: name, tagline, base currency (MYR), phone, WhatsApp, email, address (drives the map), opening hours, BNM licence number and a banner message.
+- **Header navigation**: a sliding highlight that follows the pointer and marks the section you are reading, a live rates preview under **Rates** (first 6 active currencies in sheet order), an *Open now / Closed* badge, and a full-screen mobile menu with quick rates and call / WhatsApp buttons.
+- **Interactive shop map**: a 3D map (MapLibre + OpenFreeMap tiles, free, no API key) that flies in to the shop, with a custom pin, "How far am I?" and one-tap directions in Google Maps, Waze or Apple Maps. Set **Business settings → Map pin** to the shop's coordinates: in Google Maps right-click the shop, click the numbers to copy them, paste. Without a pin the Visit section shows the address map instead.
+- **Conversion**: a WhatsApp **Reserve** button on every rate row (the message already names the currency and today's rate), a Call / Directions / WhatsApp bar fixed to the bottom of phone screens, and an Open now badge in the header, footer and map card.
+- **Parallax**: decorative coins, currency symbols and words move at different depths in each section (`data-parallax`, see `components/Decor.tsx`).
+- **Business settings**: name, tagline, base currency (MYR), phone, WhatsApp, email, address (drives the map), opening hours (written like `Mon–Sun, 10:00 am – 10:00 pm` or `Daily 10:00 – 22:00`, they drive the Open now badge in Malaysia time; the badge is hidden if the text can't be read, e.g. several time ranges), BNM licence number and a banner message.
 - **Rate alerts**: reached alerts are listed first, with a WhatsApp or email "Notify" button.
 - **Inquiries** from the contact form, and a **change history** of every rate change.
 
@@ -87,3 +91,7 @@ public/flags/              flag SVGs from country-flag-icons (MIT, see LICENSE.t
 - Email notifications for new inquiries.
 - Multiple branches with separate rate sheets.
 - Real-time rate feeds from a market data provider, applied with a margin.
+
+### Map worker file
+
+MapLibre draws the map in a Web Worker. `npm install` (postinstall) and every build copy that file from `node_modules` to `public/vendor/`, which is git-ignored. Nothing to do by hand, on Vercel or locally.

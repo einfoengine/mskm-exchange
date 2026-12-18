@@ -3,20 +3,42 @@
 import { useState } from "react";
 import Flag from "./Flag";
 import Sparkline, { lastChange } from "./Sparkline";
-import { IconSearch } from "./icons";
+import { IconChat, IconSearch } from "./icons";
 import { formatRate, formatUnit, type Currency } from "@/lib/currency";
 import type { Trends } from "@/lib/db";
 import { reveal } from "@/lib/reveal";
 
-export default function RateTable({ currencies, trends, base }: { currencies: Currency[]; trends: Trends; base: string }) {
+export default function RateTable({
+  currencies,
+  trends,
+  base,
+  whatsapp = "",
+  businessName = "",
+}: {
+  currencies: Currency[];
+  trends: Trends;
+  base: string;
+  whatsapp?: string;
+  businessName?: string;
+}) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const rows = q
     ? currencies.filter((c) => c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q))
     : currencies;
 
+  // One tap from a rate to a WhatsApp chat that already says what the customer wants.
+  const reserveLink = (c: Currency) => {
+    const per = c.unit > 1 ? ` per ${formatUnit(c.unit)} ${c.code}` : "";
+    const text =
+      `Hi ${businessName || "there"}, I'd like to reserve ${c.code} (${c.name}). ` +
+      `Today's board: you buy at ${base} ${formatRate(c.buy)}, you sell at ${base} ${formatRate(c.sell)}${per}. ` +
+      `Amount: `;
+    return `https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`;
+  };
+
   return (
-    <div className="rates-card">
+    <div className={`rates-card ${whatsapp ? "has-reserve" : ""}`}>
       <div className="rates-toolbar">
         <div className="search">
           <IconSearch />
@@ -41,6 +63,7 @@ export default function RateTable({ currencies, trends, base }: { currencies: Cu
             <th className="num">We buy ({base})</th>
             <th className="num">We sell ({base})</th>
             <th className="num trend-col">Trend</th>
+            {whatsapp && <th className="reserve-col"><span className="sr-only">Reserve</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -70,6 +93,13 @@ export default function RateTable({ currencies, trends, base }: { currencies: Cu
                     )}
                   </div>
                 </td>
+                {whatsapp && (
+                  <td className="reserve-col">
+                    <a className="reserve-btn" href={reserveLink(c)} target="_blank" rel="noopener noreferrer" aria-label={`Reserve ${c.code} on WhatsApp`}>
+                      <IconChat /> <span>Reserve</span>
+                    </a>
+                  </td>
+                )}
               </tr>
             );
           })}

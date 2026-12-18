@@ -15,6 +15,8 @@ export type Settings = {
   email: string;
   address: string;
   openingHours: string;
+  /** Map pin as "latitude, longitude" (copied from Google Maps). Empty = no interactive map. */
+  mapPin: string;
   licenseNo: string;
   notice: string;
   /** About page story. Paragraphs separated by blank lines. */
@@ -63,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   email: "",
   address: "",
   openingHours: "Mon–Sun, 10:00 am – 10:00 pm",
+  mapPin: "",
   licenseNo: "",
   notice: "",
   aboutText:
@@ -404,7 +407,8 @@ export async function getTrends(points = 12): Promise<Trends> {
 }
 
 export async function getSettings(): Promise<Settings> {
-  if (storageMode() === "memory") return { ...mem().settings };
+  // The memory store survives dev reloads, so it can predate newer fields: fill those from the defaults.
+  if (storageMode() === "memory") return { ...DEFAULT_SETTINGS, ...mem().settings };
   await ensureSchema();
   const { rows } = await getPool().query("SELECT value FROM settings WHERE key = 'site'");
   return { ...DEFAULT_SETTINGS, ...(rows[0]?.value as Partial<Settings> | undefined) };

@@ -1,8 +1,10 @@
 import Link from "next/link";
 import Converter from "@/components/Converter";
+import { Coin, DriftWord, Glyph, PxLayer, Ring } from "@/components/Decor";
 import Flag from "@/components/Flag";
 import HeroStage from "@/components/HeroStage";
 import RateTable from "@/components/RateTable";
+import ShopMap from "@/components/ShopMap";
 import Skyline from "@/components/Skyline";
 import RateAlertForm from "@/components/RateAlertForm";
 import Ticker from "@/components/Ticker";
@@ -26,7 +28,8 @@ import {
 } from "@/components/icons";
 import { formatRate, formatUnit, type Currency } from "@/lib/currency";
 import { getCurrencies, getSettings, getTrends } from "@/lib/db";
-import { reveal } from "@/lib/reveal";
+import { parsePin } from "@/lib/geo";
+import { parallax, reveal } from "@/lib/reveal";
 import { formatMYT, latestUpdate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +45,7 @@ export default async function HomePage() {
   const updated = latestUpdate(active);
   const popular = active.slice(0, 4);
   const wa = settings.whatsapp ? `https://wa.me/${settings.whatsapp}` : null;
+  const pin = parsePin(settings.mapPin);
   const mapsLink = settings.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.address)}`
     : null;
@@ -177,7 +181,7 @@ export default async function HomePage() {
             </div>
             <div className="hero-links" {...reveal("fade", 700)}>
               <Link href="#rates">See all {active.length} rates <IconArrowRight /></Link>
-              <Link href="#alert">Set a rate alert <IconArrowRight /></Link>
+              <Link href="#visit">Find our shop <IconArrowRight /></Link>
             </div>
           </div>
 
@@ -194,6 +198,12 @@ export default async function HomePage() {
 
       {/* ---------------- Rates ---------------- */}
       <section className="section" id="rates">
+        <PxLayer>
+          <Glyph char="$" speed={0.22} size="15rem" left="-2%" top="4%" />
+          <Glyph char="€" speed={0.42} size="10rem" right="1%" top="40%" tone="red" hideSm />
+          <Glyph char="¥" speed={0.12} size="8rem" left="5%" bottom="3%" tone="gold" hideSm />
+          <Coin speed={0.55} size={70} right="7%" top="7%" hideSm />
+        </PxLayer>
         <div className="container">
           <div className="section-head">
             <div {...reveal("left")}>
@@ -214,7 +224,7 @@ export default async function HomePage() {
             <p className="empty-note">Rates will be published shortly.</p>
           ) : (
             <div {...reveal("up", 100)}>
-              <RateTable currencies={active} trends={trends} base={base} />
+              <RateTable currencies={active} trends={trends} base={base} whatsapp={settings.whatsapp} businessName={settings.businessName} />
             </div>
           )}
         </div>
@@ -222,6 +232,12 @@ export default async function HomePage() {
 
       {/* ---------------- Why ---------------- */}
       <section className="section section-tint">
+        <PxLayer>
+          <Coin speed={0.35} size={96} left="3%" top="16%" />
+          <Coin label="$" speed={0.6} size={58} right="5%" top="10%" silver />
+          <Ring speed={0.2} size={340} right="-7%" bottom="-12%" tone="gold" hideSm />
+          <Glyph char="£" speed={0.3} size="11rem" right="9%" bottom="0%" hideSm />
+        </PxLayer>
         <div className="container">
           <div className="section-head center" {...reveal("up")}>
             <div>
@@ -246,6 +262,11 @@ export default async function HomePage() {
 
       {/* ---------------- How ---------------- */}
       <section className="section" id="how">
+        <PxLayer>
+          <DriftWord text="CARA MUDAH" speed={0.45} top="6%" left="-8%" />
+          <Coin label="¥" speed={0.5} size={62} right="6%" bottom="12%" silver hideSm />
+          <Ring speed={0.3} size={180} left="4%" bottom="6%" tone="red" hideSm />
+        </PxLayer>
         <div className="container">
           <div className="section-head center" {...reveal("up")}>
             <div>
@@ -268,6 +289,11 @@ export default async function HomePage() {
 
       {/* ---------------- Rate alert band ---------------- */}
       <section className="band" id="alert">
+        <PxLayer>
+          <Coin speed={0.45} size={92} left="45%" top="10%" hideSm />
+          <Coin label="$" speed={0.75} size={54} left="38%" bottom="14%" silver hideSm />
+          <Glyph char="RM" speed={0.25} size="15rem" left="-2%" bottom="-10%" tone="light" />
+        </PxLayer>
         <div className="container band-inner">
           <div className="band-copy" {...reveal("left")}>
             <h2>
@@ -294,9 +320,13 @@ export default async function HomePage() {
       {/* ---------------- Services ---------------- */}
       <section className="section services-section">
         <div className="angles" aria-hidden="true">
-          <span className="angle a1" {...reveal("right")} />
-          <span className="angle a2" {...reveal("left", 150)} />
+          <span className="angle a1" {...reveal("right")} {...parallax(0.14)} />
+          <span className="angle a2" {...reveal("left", 150)} {...parallax(-0.1)} />
         </div>
+        <PxLayer>
+          <Coin label="€" speed={0.5} size={66} left="6%" top="14%" silver hideSm />
+          <Glyph char="₩" speed={0.3} size="9rem" right="4%" top="2%" tone="red" hideSm />
+        </PxLayer>
         <div className="container">
           <div className="section-head center" {...reveal("up")}>
             <div>
@@ -328,7 +358,36 @@ export default async function HomePage() {
       </section>
 
       {/* ---------------- Visit ---------------- */}
+      {pin ? (
       <section className="section section-tint" id="visit">
+        <PxLayer>
+          <DriftWord text="KUALA LUMPUR" speed={0.4} top="3%" left="18%" />
+        </PxLayer>
+        <div className="container">
+          <div className="section-head">
+            <div {...reveal("left")}>
+              <span className="eyebrow">Kunjungi kami · Visit us</span>
+              <h2>Find us in seconds</h2>
+              <p>Drag, tilt and zoom the map, check how far you are, then open directions in the app you use.</p>
+            </div>
+          </div>
+          <div className="visit-stage" {...reveal("zoom", 120)}>
+            <ShopMap
+              name={settings.businessName}
+              address={settings.address}
+              hours={settings.openingHours}
+              phone={settings.phone}
+              whatsapp={settings.whatsapp}
+              pin={pin}
+            />
+          </div>
+        </div>
+      </section>
+      ) : (
+      <section className="section section-tint" id="visit">
+        <PxLayer>
+          <DriftWord text="KUALA LUMPUR" speed={0.4} top="3%" left="18%" />
+        </PxLayer>
         <div className="container visit-grid">
           <div className="visit-card" {...reveal("left")}>
             <span className="eyebrow">Kunjungi kami · Visit us</span>
@@ -377,9 +436,14 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* ---------------- FAQ ---------------- */}
       <section className="section" id="faq">
+        <PxLayer>
+          <Glyph char="?" speed={0.32} size="16rem" left="4%" top="8%" tone="gold" />
+          <Glyph char="?" speed={0.14} size="9rem" right="7%" bottom="6%" hideSm />
+        </PxLayer>
         <div className="container faq-wrap">
           <div className="section-head center" {...reveal("up")}>
             <div>
@@ -402,6 +466,9 @@ export default async function HomePage() {
       <section className="container">
         <div className="cta" {...reveal("zoom")}>
           <div className="hero-pattern" aria-hidden="true" />
+          <span className="cta-plane" aria-hidden="true" {...parallax(0.55, { axis: "x" })}>
+            <IconPlane />
+          </span>
           <div>
             <h2>Travelling soon? Get your currency sorted today.</h2>
             <p>Check the latest rate, then drop by or message us to reserve.</p>

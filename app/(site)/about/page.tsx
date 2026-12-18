@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import CountUp from "@/components/CountUp";
+import { Coin, DriftWord, Glyph, PxLayer, Ring } from "@/components/Decor";
 import Flag from "@/components/Flag";
 import Skyline from "@/components/Skyline";
 import { IconArrowRight, IconBolt, IconChat, IconEye, IconShield } from "@/components/icons";
@@ -45,6 +46,10 @@ export default async function AboutPage() {
       </section>
 
       <section className="section">
+        <PxLayer>
+          <Glyph char="RM" speed={0.2} size="13rem" left="-3%" top="6%" />
+          <Coin speed={0.5} size={74} right="4%" top="10%" hideSm />
+        </PxLayer>
         <div className="container about-grid">
           <div className="about-story" {...reveal("left")}>
             <span className="eyebrow">Our story</span>
@@ -105,6 +110,10 @@ export default async function AboutPage() {
       </section>
 
       <section className="section section-tint">
+        <PxLayer>
+          <DriftWord text="AMANAH · TELUS" speed={0.4} top="4%" left="-6%" />
+          <Ring speed={0.25} size={300} right="-6%" bottom="-10%" tone="gold" hideSm />
+        </PxLayer>
         <div className="container">
           <div className="section-head center" {...reveal("up")}>
             <div>
@@ -126,6 +135,10 @@ export default async function AboutPage() {
       </section>
 
       <section className="section">
+        <PxLayer>
+          <Coin label="$" speed={0.55} size={60} left="5%" bottom="12%" silver hideSm />
+          <Glyph char="€" speed={0.3} size="10rem" right="5%" top="4%" tone="red" hideSm />
+        </PxLayer>
         <div className="container serve-grid">
           <div {...reveal("left")}>
             <span className="eyebrow">Who we serve</span>

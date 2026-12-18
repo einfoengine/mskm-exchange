@@ -419,7 +419,8 @@ export default function AdminPanel({ currencies, settings, history, inquiries, a
             {field("email", "Email")}
             {field("licenseNo", "BNM licence number", { hint: "Shown in the footer and rate board when filled in." })}
             {field("address", "Address", { full: true, area: true, hint: "Also used for the map and directions link." })}
-            {field("openingHours", "Opening hours", { full: true })}
+            {field("openingHours", "Opening hours", { full: true, hint: "e.g. Mon–Sun, 10:00 am – 10:00 pm. Drives the Open now / Closed badge." })}
+            {field("mapPin", "Map pin (latitude, longitude)", { full: true, hint: "Shows the interactive map on the homepage. In Google Maps, right-click your shop, click the numbers at the top to copy them, and paste here, e.g. 3.147920, 101.695310." })}
             {field("notice", "Banner message", { full: true, area: true, hint: "Shown at the top of the homepage. Leave empty to hide." })}
             {field("aboutText", "About us story", { full: true, area: true, maxLength: 4000, hint: "Shown on the About page. Separate paragraphs with a blank line." })}
             <div className="full">

@@ -32,15 +32,19 @@ const LIGHTS = Array.from({ length: 46 }, (_, i) => {
   return [x, y] as const;
 });
 
-export default function Skyline({ className = "" }: { className?: string }) {
+/** `solid`: opaque navy silhouette (for the footer, where the city rises out of the page). */
+export default function Skyline({ className = "", solid = false }: { className?: string; solid?: boolean }) {
+  const fills = solid
+    ? { back: "rgba(28,39,168,0.16)", mark: "#0b1488", front: "#00003a", lights: 0.85 }
+    : { back: "rgba(255,255,255,0.05)", mark: "rgba(255,255,255,0.09)", front: "rgba(255,255,255,0.12)", lights: 0.55 };
   return (
     <svg className={className} viewBox="0 0 1440 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <g fill="rgba(255,255,255,0.05)">
+      <g fill={fills.back}>
         {BACK.map(([x, w, h]) => (
           <rect key={`b${x}`} x={x} y={G - h} width={w} height={h} />
         ))}
       </g>
-      <g fill="rgba(255,255,255,0.09)">
+      <g fill={fills.mark}>
         {/* KL Tower */}
         <rect x="779" y="8" width="2" height="46" />
         <rect x="772" y="50" width="16" height="7" rx="2" />
@@ -50,14 +54,14 @@ export default function Skyline({ className = "" }: { className?: string }) {
         <polygon points={petronas(960)} />
         <polygon points={petronas(1040)} />
         <rect x="1004" y="116" width="36" height="5" />
-        <path d="M1004 121 L1022 140 L1040 121" stroke="rgba(255,255,255,0.09)" strokeWidth="3" fill="none" />
+        <path d="M1004 121 L1022 140 L1040 121" stroke={fills.mark} strokeWidth="3" fill="none" />
       </g>
-      <g fill="rgba(255,255,255,0.12)">
+      <g fill={fills.front}>
         {FRONT.map(([x, w, h]) => (
           <rect key={`f${x}`} x={x} y={G - h} width={w} height={h} />
         ))}
       </g>
-      <g fill="#ffcc33" opacity="0.55">
+      <g className="sky-lights" fill="#ffcc33" opacity={fills.lights}>
         {LIGHTS.map(([x, y], i) => (
           <rect key={i} x={x} y={y} width="3" height="4" rx="0.5" />
         ))}

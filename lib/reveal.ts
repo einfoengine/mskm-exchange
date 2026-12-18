@@ -12,3 +12,14 @@ export function reveal(kind: RevealKind = "up", delay = 0, style?: CSSProperties
     style: { ...style, "--d": `${delay}ms` } as CSSProperties,
   };
 }
+
+/**
+ * Props for a depth-parallax layer (see MotionFX). speed: px moved per px of scroll relative to the
+ * section (0.1 = far away, 0.5 = close). axis "x" drifts sideways. rotate: degrees per px.
+ */
+export function parallax(speed: number, opts: { axis?: "x" | "y"; rotate?: number } = {}) {
+  return {
+    "data-parallax": `${opts.axis === "x" ? "x:" : ""}${speed}`,
+    ...(opts.rotate ? { "data-parallax-rotate": String(opts.rotate) } : {}),
+  };
+}

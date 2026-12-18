@@ -1,72 +1,371 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import Flag from "./Flag";
 import { Logo } from "./Logo";
-import { IconChat, IconClose, IconMenu } from "./icons";
+import { IconArrowRight, IconBell, IconChat, IconChevron, IconMonitor, IconPhone } from "./icons";
+import { formatRate, formatUnit } from "@/lib/currency";
+import { openStatus, type OpenStatus } from "@/lib/hours";
 
-const LINKS = [
-  { href: "/#rates", label: "Rates" },
-  { href: "/#converter", label: "Converter" },
-  { href: "/about", label: "About us" },
-  { href: "/#visit", label: "Visit us" },
-  { href: "/contact", label: "Contact" },
+export type HeaderRate = { code: string; name: string; unit: number; buy: number; sell: number };
+
+type NavLink = { href: string; label: string; hint: string; section?: string; page?: string };
+
+const LINKS: NavLink[] = [
+  { href: "/#rates", label: "Rates", hint: "Today's buy & sell board", section: "rates" },
+  { href: "/#converter", label: "Converter", hint: "See what you'll get, instantly", section: "converter" },
+  { href: "/about", label: "About us", hint: "Our story and promise", page: "/about" },
+  { href: "/#visit", label: "Visit us", hint: "Map, hours and directions", section: "visit" },
+  { href: "/contact", label: "Contact", hint: "Ask us or reserve cash", page: "/contact" },
 ];
 
-export default function SiteHeader({ name, whatsapp }: { name: string; whatsapp: string }) {
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+export default function SiteHeader({
+  name,
+  whatsapp,
+  phone,
+  hours,
+  rates,
+  updated,
+}: {
+  name: string;
+  whatsapp: string;
+  phone: string;
+  hours: string;
+  rates: HeaderRate[];
+  updated: string | null;
+}) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [floating, setFloating] = useState(false);
-  const [hidden, setHidden] = useState(false);
+  const [section, setSection] = useState<string | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const [mega, setMega] = useState(false);
+  const [status, setStatus] = useState<OpenStatus | null>(null);
 
-  // At the top: full-width bar. Once scrolled: a floating pill 5px from the top that slides
-  // away while scrolling down and drops back in when scrolling up.
+  const trackRef = useRef<HTMLDivElement>(null);
+  const linkRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const megaTimer = useRef<number | undefined>(undefined);
+
+  // Scroll: full bar at the top → floating pill once scrolled. The header never hides: it stays on screen.
+  // On the homepage also track which section is under the reading line (scroll-spy).
   useEffect(() => {
-    let last = window.scrollY;
-    const onScroll = () => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
       const y = window.scrollY;
       setFloating(y > 90);
-      if (Math.abs(y - last) > 6) {
-        setHidden(y > last && y > 240);
-        last = y;
+      if (pathname === "/") {
+        const line = window.innerHeight * 0.4;
+        let current: string | null = null;
+        if (y > 80) {
+          for (const l of LINKS) {
+            const el = l.section ? document.getElementById(l.section) : null;
+            if (!el) continue;
+            const r = el.getBoundingClientRect();
+            if (r.top <= line && r.bottom > line) current = l.section!;
+          }
+        }
+        setSection(current);
       }
     };
-    onScroll();
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [pathname]);
+
+  // "Open now" is time-dependent, so it is worked out in the browser only (no hydration mismatch).
+  useEffect(() => {
+    const tick = () => setStatus(hours ? openStatus(hours) : null);
+    const first = window.setTimeout(tick, 0);
+    const every = window.setInterval(tick, 60_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(every);
+    };
+  }, [hours]);
+
+  // Mobile menu: lock page scroll, close on Escape or when the screen grows past the breakpoint.
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    root.classList.add("menu-open");
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const mq = window.matchMedia("(min-width: 861px)");
+    const onMq = () => mq.matches && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    mq.addEventListener("change", onMq);
+    return () => {
+      root.classList.remove("menu-open");
+      window.removeEventListener("keydown", onKey);
+      mq.removeEventListener("change", onMq);
+    };
+  }, [open]);
+
+  const activeIndex = LINKS.findIndex((l) => (l.page ? pathname.startsWith(l.page) : pathname === "/" && l.section === section));
+  const target = hover ?? (activeIndex >= 0 ? activeIndex : null);
+
+  // Sliding highlight: measure the target link and move the indicator there.
+  const place = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const el = target !== null ? linkRefs.current[target] : null;
+    if (!el) {
+      track.style.setProperty("--io", "0");
+      return;
+    }
+    track.style.setProperty("--ix", `${el.offsetLeft}px`);
+    track.style.setProperty("--iw", `${el.offsetWidth}px`);
+    track.style.setProperty("--io", "1");
+  }, [target]);
+
+  useIsoLayoutEffect(() => {
+    place();
+  }, [place, floating]);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const ro = new ResizeObserver(() => place());
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, [place]);
+
+  const openMega = () => {
+    window.clearTimeout(megaTimer.current);
+    setMega(true);
+  };
+  const closeMega = (delay = 160) => {
+    window.clearTimeout(megaTimer.current);
+    megaTimer.current = window.setTimeout(() => setMega(false), delay);
+  };
+
+  const close = () => {
+    setOpen(false);
+    setMega(false);
+  };
+
+  const cta = whatsapp
+    ? { href: `https://wa.me/${whatsapp}`, label: "WhatsApp us", external: true }
+    : { href: "/contact", label: "Get in touch", external: false };
+
+  const statusChip = status && (
+    <span className={`nav-status ${status.open ? "is-open" : "is-closed"}`} title={hours}>
+      <i aria-hidden="true" />
+      <b>{status.open ? "Open now" : "Closed"}</b>
+      <small>{status.detail}</small>
+    </span>
+  );
+
+  const ratesList = rates.length > 0 && (
+    <ul className="mega-rates">
+      {rates.map((r) => (
+        <li key={r.code}>
+          <Flag code={r.code} size={26} />
+          <span className="mr-code">
+            <b>{r.code}</b>
+            <small>{r.unit > 1 ? `per ${formatUnit(r.unit)}` : r.name}</small>
+          </span>
+          <span className="mr-num mr-buy">{formatRate(r.buy)}</span>
+          <span className="mr-num mr-sell">{formatRate(r.sell)}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
-    <header className={`site-header ${floating ? "floating" : ""} ${hidden && !open ? "hidden" : ""}`}>
-      <div className="container header-inner">
-        <Link href="/" className="logo-link" onClick={() => setOpen(false)} aria-label={`${name} home`}>
-          <Logo name={name} />
-        </Link>
-        <nav className={`main-nav ${open ? "open" : ""}`} aria-label="Main">
-          {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>
-              {l.label}
-            </Link>
-          ))}
-          {whatsapp ? (
-            <a className="btn btn-gold btn-sm" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer">
-              <IconChat /> WhatsApp us
+    <>
+      <header
+        className={`site-header ${floating ? "floating" : ""} ${open ? "menu-is-open" : ""}`}
+      >
+        <div className="container header-inner">
+          <span className="pill-fx" aria-hidden="true" />
+          {/* Scroll progress: a flag-coloured border that gradually traces around the pill */}
+          <svg className="pill-ring" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="pill-ring-g" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="#cc0001" />
+                <stop offset="0.55" stopColor="#e3141c" />
+                <stop offset="1" stopColor="#ffcc00" />
+              </linearGradient>
+            </defs>
+            <rect className="pill-ring-track" pathLength={100} />
+            <rect className="pill-ring-fill" pathLength={100} />
+          </svg>
+          <Link href="/" className="logo-link" onClick={close} aria-label={`${name} home`}>
+            <Logo name={name} />
+          </Link>
+
+          <nav className="main-nav" aria-label="Main">
+            <div className="nav-track" ref={trackRef} onMouseLeave={() => setHover(null)}>
+              <span className="nav-indicator" aria-hidden="true" />
+              {LINKS.map((l, i) => {
+                const isRates = l.section === "rates" && rates.length > 0;
+                const link = (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    ref={(el) => {
+                      linkRefs.current[i] = el;
+                    }}
+                    className={`nav-link ${i === activeIndex ? "is-active" : ""}`}
+                    aria-current={i === activeIndex ? (l.page ? "page" : "location") : undefined}
+                    onMouseEnter={() => setHover(i)}
+                    onFocus={() => setHover(i)}
+                    onBlur={() => setHover(null)}
+                    onClick={close}
+                  >
+                    {l.label}
+                    {isRates && <IconChevron className="nav-caret" />}
+                  </Link>
+                );
+                if (!isRates) return link;
+                return (
+                  <div
+                    key={l.href}
+                    className={`nav-item has-mega ${mega ? "mega-open" : ""}`}
+                    onMouseEnter={openMega}
+                    onMouseLeave={() => closeMega()}
+                    onFocus={openMega}
+                    onBlur={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node)) closeMega(0);
+                    }}
+                    onKeyDown={(e) => e.key === "Escape" && closeMega(0)}
+                  >
+                    {link}
+                    <div className="mega" role="region" aria-label="Today's rates preview">
+                      <div className="mega-head">
+                        <div>
+                          <strong>Today&apos;s rates</strong>
+                          <span>
+                            <i className="live-dot" aria-hidden="true" /> Live{updated ? ` · updated ${updated}` : " · MYR"}
+                          </span>
+                        </div>
+                        <div className="mega-cols" aria-hidden="true">
+                          <span>We buy</span>
+                          <span>We sell</span>
+                        </div>
+                      </div>
+                      {ratesList}
+                      <div className="mega-foot">
+                        <Link href="/#rates" onClick={close} className="mega-main">
+                          All currencies <IconArrowRight />
+                        </Link>
+                        <Link href="/#alert" onClick={close}>
+                          <IconBell /> Rate alert
+                        </Link>
+                        <Link href="/board" onClick={close}>
+                          <IconMonitor /> Rate board
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {statusChip}
+
+            <a
+              className="btn btn-gold btn-sm nav-cta"
+              href={cta.href}
+              {...(cta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            >
+              {whatsapp && <IconChat />}
+              <span>{cta.label}</span>
+              <IconArrowRight className="nav-cta-arrow" />
             </a>
-          ) : (
-            <Link className="btn btn-gold btn-sm" href="/contact" onClick={() => setOpen(false)}>
-              Get in touch
-            </Link>
+          </nav>
+
+          <button
+            type="button"
+            className={`menu-toggle ${open ? "is-open" : ""}`}
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span aria-hidden="true" />
+            <span aria-hidden="true" />
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile menu lives outside the header: the header's backdrop-filter would otherwise trap position:fixed. */}
+      <div id="mobile-menu" className={`m-sheet ${open ? "is-open" : ""}`} aria-hidden={!open} inert={!open}>
+        <div className="m-sheet-pattern" aria-hidden="true" />
+        <div className="m-sheet-inner">
+          <nav aria-label="Mobile">
+            <ol className="m-links">
+              {LINKS.map((l, i) => (
+                <li key={l.href} style={{ "--i": i } as CSSProperties}>
+                  <Link href={l.href} onClick={close} className={i === activeIndex ? "is-active" : ""}>
+                    <span className="m-num">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="m-text">
+                      <b>{l.label}</b>
+                      <small>{l.hint}</small>
+                    </span>
+                    <IconArrowRight className="m-arrow" />
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </nav>
+
+          {rates.length > 0 && (
+            <div className="m-rates" style={{ "--i": LINKS.length } as CSSProperties}>
+              <div className="m-rates-head">
+                <span>
+                  <i className="live-dot" aria-hidden="true" /> Live rates · MYR
+                </span>
+                <span>Buy / Sell</span>
+              </div>
+              <div className="m-rates-row">
+                {rates.slice(0, 4).map((r) => (
+                  <Link key={r.code} href="/#rates" onClick={close} className="m-rate">
+                    <Flag code={r.code} size={22} />
+                    <b>{r.code}</b>
+                    <small>
+                      {formatRate(r.buy)} / {formatRate(r.sell)}
+                    </small>
+                  </Link>
+                ))}
+              </div>
+            </div>
           )}
-        </nav>
-        <button
-          type="button"
-          className="menu-toggle"
-          aria-label={open ? "Close menu" : "Open menu"}
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-        >
-          {open ? <IconClose /> : <IconMenu />}
-        </button>
+
+          <div className="m-foot" style={{ "--i": LINKS.length + 1 } as CSSProperties}>
+            {statusChip}
+            <div className="m-actions">
+              {phone && (
+                <a className="btn btn-ghost" href={`tel:${phone.replace(/\s/g, "")}`} onClick={close}>
+                  <IconPhone /> Call
+                </a>
+              )}
+              <a
+                className="btn btn-gold"
+                href={cta.href}
+                onClick={close}
+                {...(cta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              >
+                {whatsapp ? <IconChat /> : null} {cta.label}
+              </a>
+            </div>
+          </div>
+        </div>
       </div>
-    </header>
+    </>
   );
 }

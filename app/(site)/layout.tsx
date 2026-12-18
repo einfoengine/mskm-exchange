@@ -1,61 +1,43 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import MotionFX from "@/components/MotionFX";
-import SiteHeader from "@/components/SiteHeader";
-import { Logo } from "@/components/Logo";
-import { IconChat, IconClock, IconMail, IconPhone, IconPin } from "@/components/icons";
-import { getSettings } from "@/lib/db";
+import SiteHeader, { type HeaderRate } from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
+import MobileActions from "@/components/MobileActions";
+import { directionLinks, parsePin } from "@/lib/geo";
+import { IconChat } from "@/components/icons";
+import { getCurrencies, getSettings } from "@/lib/db";
+import { formatMYTShort, latestUpdate } from "@/lib/time";
 
 export default async function SiteLayout({ children }: { children: ReactNode }) {
-  const s = await getSettings();
-  const year = new Date().getFullYear();
+  const [s, currencies] = await Promise.all([getSettings(), getCurrencies()]);
+  const active = currencies.filter((c) => c.active && c.code !== s.baseCurrency);
+  const headerRates: HeaderRate[] = active
+    .slice(0, 6)
+    .map(({ code, name, unit, buy, sell }) => ({ code, name, unit, buy, sell }));
+  const updatedIso = latestUpdate(active);
+  const updated = updatedIso ? formatMYTShort(updatedIso) : null;
+  const pin = parsePin(s.mapPin);
+  const directions = pin
+    ? directionLinks(pin).google
+    : s.address
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}`
+      : "/#visit";
 
   return (
     <>
       <MotionFX />
-      <SiteHeader name={s.businessName} whatsapp={s.whatsapp} />
+      <SiteHeader
+        name={s.businessName}
+        whatsapp={s.whatsapp}
+        phone={s.phone}
+        hours={s.openingHours}
+        rates={headerRates}
+        updated={updated}
+      />
       <main>{children}</main>
 
-      <footer className="site-footer">
-        <div className="songket-line" aria-hidden="true" />
-        <div className="container footer-grid">
-          <div className="footer-brand">
-            <Logo name={s.businessName} light />
-            <p>{s.tagline}</p>
-            {s.licenseNo && (
-              <p className="license">Licensed money changer · Bank Negara Malaysia licence no. {s.licenseNo}</p>
-            )}
-          </div>
-          <div>
-            <h4>Explore</h4>
-            <ul>
-              <li><Link href="/#rates">Today&apos;s rates</Link></li>
-              <li><Link href="/#converter">Currency converter</Link></li>
-              <li><Link href="/about">About us</Link></li>
-              <li><Link href="/#alert">Rate alerts</Link></li>
-              <li><Link href="/#faq">FAQ</Link></li>
-              <li><Link href="/board">Rate board display</Link></li>
-              <li><Link href="/contact">Contact</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h4>Visit us</h4>
-            <ul className="footer-contact">
-              {s.address && <li><IconPin /> {s.address}</li>}
-              {s.openingHours && <li><IconClock /> {s.openingHours}</li>}
-              {s.phone && <li><IconPhone /> <a href={`tel:${s.phone.replace(/\s/g, "")}`}>{s.phone}</a></li>}
-              {s.whatsapp && (
-                <li><IconChat /> <a href={`https://wa.me/${s.whatsapp}`} target="_blank" rel="noopener noreferrer">WhatsApp +{s.whatsapp}</a></li>
-              )}
-              {s.email && <li><IconMail /> <a href={`mailto:${s.email}`}>{s.email}</a></li>}
-            </ul>
-          </div>
-        </div>
-        <div className="container footer-bottom">
-          <span>© {year} {s.businessName}. All rights reserved.</span>
-          <span>Rates shown are indicative and may change without notice.</span>
-        </div>
-      </footer>
+      <SiteFooter settings={s} rates={headerRates} updated={updated} />
+      <MobileActions phone={s.phone} whatsapp={s.whatsapp} directions={directions} />
 
       {s.whatsapp && (
         <a

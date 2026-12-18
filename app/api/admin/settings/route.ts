@@ -1,3 +1,4 @@
+import { formatPin, parsePin } from "@/lib/geo";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { denyIfNotAdmin } from "@/lib/auth";
@@ -32,8 +33,19 @@ export async function PUT(req: Request) {
     );
   }
 
+  // Map pin: "latitude, longitude" as Google Maps copies it. Stored normalised.
+  const pinText = String(body.mapPin ?? "").trim();
+  const pin = pinText ? parsePin(pinText) : null;
+  if (pinText && !pin) {
+    return NextResponse.json(
+      { error: "Map pin should be latitude, longitude, e.g. 3.147920, 101.695310 (copy it from Google Maps)" },
+      { status: 422 },
+    );
+  }
+  const mapPin = pin ? formatPin(pin) : "";
+
   const current = await getSettings();
-  const next: Settings = { ...current, businessName, baseCurrency, whatsapp };
+  const next: Settings = { ...current, businessName, baseCurrency, whatsapp, mapPin };
   for (const field of TEXT_FIELDS) {
     const value = String(body[field] ?? "").trim();
     const max = MAX_LENGTH[field] ?? 500;
